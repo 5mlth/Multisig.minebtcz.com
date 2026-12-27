@@ -1,0 +1,110 @@
+services:
+  btcz-multisig:
+    build: .
+    container_name: btcz-multisig
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:3000:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+      - ./public:/app/public
+      - ./keys:/app/keys:ro
+      - ${BTCZ_BIN_HOST_DIR:-/root/btcz-bin}:/app/btcz-bin
+      - ${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}:/rpc/.bitcoinz
+      - ${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}:/app/.bitcoinz-template
+      - ${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}:/root/.bitcoinz-template
+      - ${BTCZ_PARAMS_HOST_DIR:-/root/.zcash-params}:/app/params:ro
+      - ${BTCZ_BINARY_SOURCE_ZD:-/root/btcz-bin/bitcoinzd}:/host-binaries/bitcoinzd:ro
+      - ${BTCZ_BINARY_SOURCE_CLI:-/root/btcz-bin/bitcoinz-cli}:/host-binaries/bitcoinz-cli:ro
+    environment:
+      - PORT=3000
+      - RESCUE_CONTROLLER_URL=http://btcz-rescue-controller:3099
+      - BTCZ_RPC_PROTOCOL=${BTCZ_RPC_PROTOCOL:-http}
+      - BTCZ_RPC_HOST=${BTCZ_RPC_HOST:-host.docker.internal}
+      - BTCZ_NODE_RPC_HOST=${BTCZ_NODE_RPC_HOST:-host.docker.internal}
+      - BTCZ_RESCUE_REMOTE_RPC_HOST=${BTCZ_RESCUE_REMOTE_RPC_HOST:-10.99.0.1}
+      - BTCZ_RPC_PORT=${BTCZ_RPC_PORT:-1979}
+      - BTCZ_RPC_HOST_FALLBACK=${BTCZ_RPC_HOST_FALLBACK:-}
+      - BTCZ_RPC_USER=${BTCZ_RPC_USER}
+      - BTCZ_RPC_PASSWORD=${BTCZ_RPC_PASSWORD}
+      - BTCZ_ORIGINAL_DATADIR=${BTCZ_ORIGINAL_DATADIR:-/rpc/.bitcoinz}
+      - BTCZ_ORIGINAL_CONF=${BTCZ_ORIGINAL_CONF:-/rpc/.bitcoinz/bitcoinz.conf}
+      - BTCZ_CLI_PATH=/app/btcz-bin/bitcoinz-cli
+      - BTCZ_BIN_TARGET_DIR=/app/btcz-bin
+      - BTCZ_BINARY_SOURCE_ZD=/host-binaries/bitcoinzd
+      - BTCZ_BINARY_SOURCE_CLI=/host-binaries/bitcoinz-cli
+      - KEYHOLDER_START_REQUIRED=${KEYHOLDER_START_REQUIRED:-1}
+      - KEYHOLDER_START_AUTH_TTL_SEC=${KEYHOLDER_START_AUTH_TTL_SEC:-300}
+      - STREAM_BP_ADDRESS=${STREAM_BP_ADDRESS:-}
+      - STREAM_ZF_ADDRESS=${STREAM_ZF_ADDRESS:-}
+      - STREAM_MG_ADDRESS=${STREAM_MG_ADDRESS:-}
+      - STREAM_BP_REDEEMSCRIPT=${STREAM_BP_REDEEMSCRIPT:-}
+      - STREAM_ZF_REDEEMSCRIPT=${STREAM_ZF_REDEEMSCRIPT:-}
+      - STREAM_MG_REDEEMSCRIPT=${STREAM_MG_REDEEMSCRIPT:-}
+    depends_on:
+      - btcz-rescue-controller
+    networks:
+      btcz-net:
+        ipv4_address: 172.20.0.11
+
+  btcz-rescue-controller:
+    build: .
+    container_name: btcz-rescue-controller
+    restart: unless-stopped
+    # v272: the controller must call Docker API for template RPC height checks.
+    # Run as root and also join the host docker.sock group by numeric GID.
+    user: "0:0"
+    group_add:
+      - "${DOCKER_GID:-0}"
+    command: ["node", "rescue-controller.js"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./bin:/app/bin:ro
+      - ${BTCZ_BIN_HOST_DIR:-/root/btcz-bin}:/app/btcz-bin
+      - ${BTCZ_PARAMS_HOST_DIR:-/root/.zcash-params}:/app/params:ro
+      - ${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}:/app/.bitcoinz-template
+      - ${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}:/rpc/.bitcoinz
+      - ${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}:/root/.bitcoinz-template
+      - ${BTCZ_BINARY_SOURCE_ZD:-/root/btcz-bin/bitcoinzd}:/host-binaries/bitcoinzd:ro
+      - ${BTCZ_BINARY_SOURCE_CLI:-/root/btcz-bin/bitcoinz-cli}:/host-binaries/bitcoinz-cli:ro
+    environment:
+      - CONTROLLER_PORT=3099
+      - BTCZ_RPC_PROTOCOL=${BTCZ_RPC_PROTOCOL:-http}
+      - BTCZ_RPC_HOST=${BTCZ_RPC_HOST:-host.docker.internal}
+      - BTCZ_NODE_RPC_HOST=${BTCZ_NODE_RPC_HOST:-host.docker.internal}
+      - BTCZ_RESCUE_REMOTE_RPC_HOST=${BTCZ_RESCUE_REMOTE_RPC_HOST:-10.99.0.1}
+      - BTCZ_RPC_PORT=${BTCZ_RPC_PORT:-1979}
+      - BTCZ_RPC_USER=${BTCZ_RPC_USER}
+      - BTCZ_RPC_PASSWORD=${BTCZ_RPC_PASSWORD}
+      - RESCUE_BASE=/app/data/rescue
+      - RESCUE_BASE_HOST_DIR=${RESCUE_BASE_HOST_DIR:-/opt/btcz-multisig-docker/data/rescue}
+      - RESCUE_IMAGE=btcz-rescue-image:local
+      - RESCUE_SSH_PORT_BASE=22210
+      - RESCUE_SSH_BIND=0.0.0.0
+      - RESCUE_AUTO_REMOVE=${RESCUE_AUTO_REMOVE:-0}
+      - BTCZ_BIN_HOST_DIR=${BTCZ_BIN_HOST_DIR:-/root/btcz-bin}
+      - BTCZ_BIN_TARGET_DIR=/app/btcz-bin
+      - BTCZ_PARAMS_HOST_DIR=${BTCZ_PARAMS_HOST_DIR:-/root/.zcash-params}
+      - BTCZ_PARAMS_TARGET_DIR=/app/params
+      - BTCZ_TEMPLATE_HOST_DIR=${BTCZ_TEMPLATE_HOST_DIR:-/root/.bitcoinz-template}
+      - BTCZ_TEMPLATE_TARGET_DIR=/app/.bitcoinz-template
+      - BTCZ_BINARY_SOURCE_ZD=/host-binaries/bitcoinzd
+      - BTCZ_BINARY_SOURCE_CLI=/host-binaries/bitcoinz-cli
+      - ALLOW_CHAINSTATE_REINDEX=${ALLOW_CHAINSTATE_REINDEX:-0}
+      - ALLOW_FULL_REINDEX=${ALLOW_FULL_REINDEX:-0}
+      - BTCZ_DOCKER_NETWORK=${BTCZ_DOCKER_NETWORK:-btcz-net}
+    networks:
+      btcz-net:
+        ipv4_address: 172.20.0.12
+
+
+networks:
+  btcz-net:
+    external: true

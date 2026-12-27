@@ -1,0 +1,41 @@
+services:
+  btcz-multisig-chat:
+    build: .
+    container_name: btcz-multisig-chat
+    restart: unless-stopped
+    user: "${CHAT_UID}:${CHAT_GID}"
+    group_add: ["${JAIL_GID}", "10001"]
+    ports:
+      - "127.0.0.1:3010:3010"
+    environment:
+      CHAT_DATA: /data
+      CHAT_TICKETS: /tickets
+      CHAT_KEYS: /keys
+      CHAT_STREAM_CONFIG: /config/streams.env
+      CHAT_FILE_TTL_SECONDS: "${CHAT_FILE_TTL_SECONDS:-604800}"
+      CHAT_ATTACHMENT_QUOTA_BYTES: "${CHAT_ATTACHMENT_QUOTA_BYTES:-20000000000}"
+      CHAT_MIN_FREE_BYTES: "${CHAT_MIN_FREE_BYTES:-1073741824}"
+      CHAT_ORIGIN: "${CHAT_ORIGIN:?Configure CHAT_ORIGIN}"
+      CHAT_MAIL_DOMAIN: "${CHAT_MAIL_DOMAIN:-}"
+      CHAT_SMTP_HOST: "${CHAT_SMTP_HOST:-}"
+      CHAT_SMTP_PORT: "${CHAT_SMTP_PORT:-587}"
+      CHAT_SMTP_MODE: "${CHAT_SMTP_MODE:-starttls}"
+      CHAT_SMTP_FROM: "${CHAT_SMTP_FROM:-}"
+      CHAT_SMTP_USER: "${CHAT_SMTP_USER:-}"
+      CHAT_SMTP_PASSWORD: "${CHAT_SMTP_PASSWORD:-}"
+      CHAT_IMAP_HOST: "${CHAT_IMAP_HOST:-}"
+      CHAT_IMAP_PORT: "${CHAT_IMAP_PORT:-993}"
+      CHAT_IMAP_USER: "${CHAT_IMAP_USER:-}"
+      CHAT_IMAP_PASSWORD: "${CHAT_IMAP_PASSWORD:-}"
+      CHAT_IMAP_MAILBOX: "${CHAT_IMAP_MAILBOX:-INBOX}"
+      CHAT_IMAP_REPLY_TO: "${CHAT_IMAP_REPLY_TO:-}"
+    volumes:
+      - ./data:/data
+      - ./tickets:/tickets
+      - ./config:/config:ro
+      - /opt/btcz-multisig-docker/keys:/keys:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 256m

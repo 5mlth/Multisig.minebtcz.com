@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>BitcoinZ · Canopy Funding Request</title>
+  <link rel="stylesheet" href="/chat/style.css?v=366-keybridge038">
+  <link rel="stylesheet" href="/chat/request-captcha.css?v=038">
+</head>
+<body class="request-page">
+  <main class="request-shell">
+    <div class="funding-top">
+      <div class="brand"><div class="logo" aria-hidden="true">Z</div><div><strong>BitcoinZ</strong><small>CANOPY FUNDING</small></div></div>
+      <a class="funding-back" href="/chat/">Keyholder Chat ↗</a>
+    </div>
+    <div class="funding-intro">
+      <h1>Funding request</h1>
+      <p>Propose a project, development initiative or community activity for review by the BitcoinZ keyholders.</p>
+    </div>
+    <aside class="funding-notice" aria-labelledby="governance-title">
+      <strong id="governance-title"><span aria-hidden="true">●</span> Funding rules in preparation</strong>
+      <p>Submissions remain open while funding regulations are being developed. Once the rules are ratified, approved proposals can be shared with the community. Submission or approval does not authorize a transaction or guarantee funding.</p>
+    </aside>
+    <form id="request-form" class="request-form">
+      <section class="funding-section" aria-labelledby="funding-title">
+        <h2 id="funding-title">Funding details</h2>
+        <div class="funding-grid">
+          <label>Funding stream<select name="stream" required><option value="">Choose a stream</option><option value="BP">BP — BitcoinZ Project</option><option value="ZF">ZF — Z Foundation</option><option value="MG">MG — Marketing</option></select></label>
+          <label>Requested amount (BTCZ)<input name="amount" inputmode="decimal" pattern="[0-9]{1,10}([.][0-9]{1,8})?" maxlength="19" required placeholder="e.g. 10000"></label>
+          <label class="full">Proposal title<input name="title" maxlength="120" required placeholder="A clear, descriptive title"></label>
+          <label class="full">Recipient BTCZ address<input name="destination" maxlength="160" required spellcheck="false" autocomplete="off" placeholder="BitcoinZ receiving address"></label>
+        </div>
+      </section>
+      <section class="funding-section" aria-labelledby="proposal-title">
+        <h2 id="proposal-title">Your proposal</h2>
+        <div class="funding-grid">
+          <label>Your name or project<input name="name" maxlength="100" required placeholder="Name or project"></label>
+          <label>Contact (optional)<input name="contact" maxlength="200" placeholder="Email or public contact"></label>
+          <label class="full">Purpose, deliverables and supporting information
+            <textarea name="description" rows="6" maxlength="4000" required aria-describedby="description-help description-count" placeholder="What will the funds be used for? What will be delivered, when, and how will it benefit BitcoinZ? Include relevant public links."></textarea>
+            <span class="funding-field-hint"><span id="description-help">Include a budget breakdown, expected timeline and measurable results.</span><span id="description-count">0 / 4000</span></span>
+          </label>
+        </div>
+      </section>
+      <div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="funding-privacy"><strong>Private review</strong><p>Your original submission is shared privately with the keyholders. A separate reviewed summary may be published for the community. Never include private wallet keys, SSH private keys or Shamir fragments.</p></div>
+      <section class="funding-section funding-captcha" aria-labelledby="captcha-title">
+        <h2 id="captcha-title">Human verification</h2>
+        <p id="captcha-instruction">Enter the characters marked with a diamond, reading left to right, top to bottom. Ignore circles.</p>
+        <div class="captcha-image"><img id="captcha-image" alt="Visual challenge. Characters in two rows with diamond or circle markers." hidden></div>
+        <div class="captcha-actions">
+          <label>Verification code<input name="captcha_answer" id="captcha-answer" required maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" disabled></label>
+          <button type="button" class="subtle" id="captcha-refresh">New challenge</button>
+        </div>
+        <p id="captcha-status" role="status" aria-live="polite"></p>
+        <p class="funding-field-hint">Valid for 5 minutes. If you cannot complete the visual challenge, contact a keyholder for help submitting your proposal.</p>
+      </section>
+      <button class="send funding-submit" type="submit" disabled>Submit funding request <span aria-hidden="true">→</span></button>
+      <p id="request-result" role="status" aria-live="polite"></p>
+      <button id="copy-reference" class="subtle" type="button" hidden>Copy request reference</button>
+    </form>
+  </main>
+  <script src="/chat/request.js?v=038" defer></script>
+</body>
+</html>

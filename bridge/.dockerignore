@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!worker.py
+!bridge_store.py
+
+.env
+.env.*
+data
+keys
+secrets
+config
+tickets
+*.sqlite*
+*.log
+__pycache__
+.git

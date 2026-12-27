@@ -1,0 +1,13 @@
+services:
+  btcz-rescue-runtime:
+    image: btcz-rescue-runtime:latest
+    container_name: btcz-rescue-runtime
+    restart: unless-stopped
+    network_mode: bridge
+    volumes:
+      - ./session:/session
+      - ./bitcoinz:/root/.bitcoinz
+      - ./zcash-params:/root/.zcash-params:ro
+      - ./btcz-bin:/btcz-bin:ro
+    ports:
+      - "127.0.0.1:2222:22"

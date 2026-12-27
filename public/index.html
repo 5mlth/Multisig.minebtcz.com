@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BitcoinZ Multisig Operations Dashboard</title>
+  <style>
+    :root{
+      --bg:#0d1117;
+      --card:#161b22;
+      --muted:#8b949e;
+      --line:#30363d;
+      --text:#e6edf3;
+      --accent:#2f81f7;
+      --ok:#3fb950;
+      --warn:#d29922;
+      --danger:#f85149;
+      --shadow:0 10px 30px rgba(0,0,0,.18);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{
+      margin:0;
+      min-height:100vh;
+      background:
+        radial-gradient(circle at top, rgba(47,129,247,.12), transparent 28%),
+        linear-gradient(180deg, #0b1220 0%, var(--bg) 22%, var(--bg) 100%);
+      color:var(--text);
+      font-family:Arial,Helvetica,sans-serif;
+      padding:24px;
+    }
+    .wrap{max-width:1280px;margin:auto}
+    h1{margin:0 0 10px;font-size:40px;line-height:1.05}
+    .muted{color:var(--muted)}
+    .top-card,.stream-card{
+      background:linear-gradient(180deg, rgba(255,255,255,.01), rgba(255,255,255,0)), var(--card);
+      border:1px solid var(--line);
+      border-radius:18px;
+      padding:20px;
+      box-shadow:var(--shadow);
+      backdrop-filter: blur(6px);
+    }
+    .top-card{margin-bottom:24px;overflow:hidden;position:relative;padding:0}
+    .masthead{
+      display:flex;align-items:center;justify-content:space-between;gap:24px;
+      padding:18px 22px;border-bottom:1px solid var(--line);
+    }
+    .brand{display:flex;align-items:center;gap:12px;min-width:0}
+    .brand-mark{
+      position:relative;display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;
+      border-radius:50%;border:1px solid #d5a84f;color:#ffd77c;
+      background:radial-gradient(circle at 32% 20%,#5b4728,#23221f 65%);
+      box-shadow:inset 0 0 0 3px #242936,0 3px 14px #0004;font-size:28px;font-weight:800;
+    }
+    .brand-mark small{position:absolute;bottom:4px;right:5px;font-size:12px;color:#bfdbfe}
+    .brand-title{font-size:16px;font-weight:750;letter-spacing:-.2px;line-height:1.2}
+    .brand-sub{font-size:12px;color:#a6b1c0;line-height:1.4;margin-top:3px}
+    .main-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:520px;width:100%}
+    .main-nav a{
+      display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;
+      padding:10px 12px;border:1px solid #334359;border-radius:10px;background:#111b2a;
+      color:#c8ddf7;text-decoration:none;font-size:13px;font-weight:700;line-height:1.25;
+      transition:background .15s,border-color .15s;
+    }
+    .main-nav a:hover,.main-nav a:focus-visible{background:#203650;border-color:#6194d1;color:#fff}
+    .main-nav a:focus-visible,a.btn:focus-visible{outline:2px solid #91c4ff;outline-offset:3px}
+    .overview{
+      display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px;padding:25px 22px;
+      background:radial-gradient(ellipse at right bottom,#17305066,transparent 65%);
+    }
+    .overview h1{font-size:clamp(24px,3.1vw,36px);letter-spacing:-.035em;margin:0 0 8px;line-height:1.14}
+    .overview .section-note{font-size:14px;margin:0;max-width:45ch;line-height:1.55;color:#a9b4c1}
+    .balance-panel{padding:18px 20px;border:1px solid #354860;border-radius:13px;background:#101b2a;min-width:0}
+    .balance-label{font-size:12px;color:#aec4df;font-weight:650;line-height:1.35}
+    .big{font-size:clamp(18px,3.25vw,38px);font-weight:800;margin-top:7px;letter-spacing:-.045em;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .stream-card{min-width:0}
+    .streams{
+      display:grid;
+      grid-template-columns:repeat(auto-fit,minmax(min(100%, 285px),1fr));
+      gap:18px;
+    }
+    .stream-card h2{
+      margin:0 0 14px;
+      padding-bottom:12px;
+      border-bottom:1px solid var(--line);
+      font-size:21px;
+      font-weight:750;
+      letter-spacing:-.35px;
+    }
+    .row{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      margin:10px 0;
+      align-items:flex-start;
+    }
+    .row span:first-child{
+      color:#d0d7de;
+      min-width:88px;
+    }
+    .mono{
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+      word-break:break-all;
+      text-align:right;
+    }
+    a.btn,button{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(180deg, #4192ff, var(--accent));
+      color:white;
+      text-decoration:none;
+      border:0;
+      border-radius:12px;
+      padding:12px 16px;
+      font-weight:700;
+      cursor:pointer;
+      box-shadow:0 8px 20px rgba(47,129,247,.22);
+      transition:transform .15s ease, box-shadow .15s ease, opacity .15s ease;
+    }
+    a.btn:hover,button:hover{transform:translateY(-1px);box-shadow:0 10px 24px rgba(47,129,247,.28)}
+    .pill{
+      display:inline-block;
+      padding:5px 11px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      color:var(--muted);
+      font-size:12px;
+      background:rgba(255,255,255,.02);
+      text-transform:lowercase;
+    }
+    .ok{color:var(--ok)}
+    .section-note{
+      max-width:820px;
+      line-height:1.45;
+      font-size:15px;
+    }
+    .health-card{
+      margin-top:14px;
+      padding:14px;
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:14px;
+      background:rgba(255,255,255,.02);
+    }
+    .health-header{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      align-items:center;
+      margin-bottom:10px;
+      flex-wrap:wrap;
+    }
+    .health-title{
+      font-size:14px;
+      color:#d0d7de;
+      font-weight:700;
+    }
+    .health-state{
+      font-size:13px;
+      font-weight:800;
+      letter-spacing:.2px;
+      text-transform:uppercase;
+    }
+    .health-state.green{color:var(--ok)}
+    .health-state.yellow{color:var(--warn)}
+    .health-state.red{color:var(--danger)}
+    .health-bar{
+      display:flex;
+      width:100%;
+      height:12px;
+      border-radius:999px;
+      overflow:hidden;
+      background:#0a0f18;
+      border:1px solid rgba(255,255,255,.06);
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.02);
+    }
+    .health-bar-safe{
+      background:linear-gradient(90deg, #1f8f46, var(--ok));
+      min-width:0;
+    }
+    .health-bar-over{
+      background:linear-gradient(90deg, #b33a35, var(--danger));
+      min-width:0;
+    }
+    .health-meta{
+      margin-top:10px;
+      line-height:1.45;
+      color:#d0d7de;
+    }
+    .health-submeta{
+      color:var(--muted);
+      font-size:13px;
+      margin-top:6px;
+    }
+    .keyholder-grid{
+      display:grid;
+      grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:8px;
+      margin-top:12px;
+    }
+    .keyholder-pill{
+      border:1px solid rgba(255,255,255,.06);
+      border-radius:12px;
+      padding:10px 11px;
+      background:rgba(255,255,255,.02);
+      min-height:60px;
+    }
+    .keyholder-pill strong{
+      display:block;
+      font-size:12px;
+      letter-spacing:.2px;
+      color:#d0d7de;
+      margin-bottom:4px;
+    }
+    .keyholder-pill span{
+      font-size:13px;
+      color:var(--muted);
+      word-break:break-word;
+    }
+    .stream-footer{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .quick-note{font-size:12px;color:var(--muted)}
+    .row > :last-child{min-width:0;overflow-wrap:anywhere}
+    .row > strong{font-variant-numeric:tabular-nums;text-align:right}
+    .stream-card .row:has(.mono){flex-direction:column;gap:5px}
+    .stream-card .mono{font-size:12px;color:#b8c9dd;text-align:left}
+    @media (max-width:850px){
+      .masthead{flex-direction:column;align-items:stretch;gap:14px}
+      .main-nav{max-width:none}
+      .overview{grid-template-columns:minmax(0,1fr);gap:16px}
+      .big{font-size:clamp(18px,5.45vw,36px)}
+    }
+    @media (max-width:540px){
+      body{padding:12px}
+      .top-card{margin-bottom:16px;border-radius:15px}
+      .masthead{padding:15px 14px 13px}
+      .main-nav{gap:6px}
+      .main-nav a{font-size:12px;padding:7px 5px}
+      .overview{padding:18px 14px}
+      .balance-panel{padding:13px 12px}
+      .streams{gap:12px}
+      .stream-card{padding:16px;border-radius:15px}
+      .keyholder-grid{grid-template-columns:1fr}
+      .row{font-size:13px;gap:8px}
+      .row span:first-child{min-width:0}
+    }
+    @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-card">
+      <header class="masthead">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">₿<small>Z</small></div>
+          <div>
+            <div class="brand-title">BitcoinZ</div>
+            <div class="brand-sub">Multisig Control</div>
+          </div>
+        </div>
+        <nav class="main-nav" aria-label="Multisig tools">
+          <a href="/coinbase-rescue" title="For t3 coinbase recovery only">Coinbase Rescue</a>
+          <a href="/chat/">Keyholder Chat</a>
+          <a href="/chat/request">Funding Request</a>
+        </nav>
+      </header>
+      <section class="overview" aria-labelledby="overview-title">
+        <div>
+          <h1 id="overview-title">Stream Control Center</h1>
+          <p class="section-note">Live balances, signatures, order status and UTXO consolidation. Coinbase Rescue is for t3 coinbase recovery only.</p>
+        </div>
+        <div class="balance-panel">
+          <div class="balance-label">Total balance · BP + ZF + MG</div>
+          <div class="big" id="grandTotal">0.00000000 BTCZ</div>
+        </div>
+      </section>
+    </div>
+
+    <div class="streams" id="streamCards">
+      <div class="stream-card">
+        <h2>BP Stream</h2>
+        <div class="row"><span>Address</span><span class="mono" id="bpAddress"></span></div>
+        <div class="row"><span>Balance</span><strong id="bpBalance">0.00000000 BTCZ</strong></div>
+        <div class="row"><span>UTXO</span><span id="bpUtxos">0</span></div>
+        <div class="row"><span>Status</span><span id="bpStatus" class="pill">idle</span></div>
+        <div id="bpHealth"></div>
+        <div id="bpKeyholders" style="margin-top:10px"></div>
+        <div class="stream-footer">
+          <a class="btn" href="stream.html?stream=BP">Open BP</a>
+          <span class="quick-note">Review order flow, signatures, and broadcast state</span>
+        </div>
+      </div>
+
+      <div class="stream-card">
+        <h2>ZF Stream</h2>
+        <div class="row"><span>Address</span><span class="mono" id="zfAddress"></span></div>
+        <div class="row"><span>Balance</span><strong id="zfBalance">0.00000000 BTCZ</strong></div>
+        <div class="row"><span>UTXO</span><span id="zfUtxos">0</span></div>
+        <div class="row"><span>Status</span><span id="zfStatus" class="pill">idle</span></div>
+        <div id="zfHealth"></div>
+        <div id="zfKeyholders" style="margin-top:10px"></div>
+        <div class="stream-footer">
+          <a class="btn" href="stream.html?stream=ZF">Open ZF</a>
+          <span class="quick-note">Review order flow, signatures, and broadcast state</span>
+        </div>
+      </div>
+
+      <div class="stream-card">
+        <h2>MG Stream</h2>
+        <div class="row"><span>Address</span><span class="mono" id="mgAddress"></span></div>
+        <div class="row"><span>Balance</span><strong id="mgBalance">0.00000000 BTCZ</strong></div>
+        <div class="row"><span>UTXO</span><span id="mgUtxos">0</span></div>
+        <div class="row"><span>Status</span><span id="mgStatus" class="pill">idle</span></div>
+        <div id="mgHealth"></div>
+        <div id="mgKeyholders" style="margin-top:10px"></div>
+        <div class="stream-footer">
+          <a class="btn" href="stream.html?stream=MG">Open MG</a>
+          <span class="quick-note">Review order flow, signatures, and broadcast state</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dashboard.js"></script>
+  <script>
+    (function () {
+      const HEALTH_IDS = [
+        ["bpHealth", "bpKeyholders"],
+        ["zfHealth", "zfKeyholders"],
+        ["mgHealth", "mgKeyholders"]
+      ];
+
+      function fmtDate(value) {
+        if (!value || /^never$/i.test(value)) return "Never";
+        const d = new Date(value);
+        return Number.isNaN(d.getTime()) ? value : d.toLocaleString();
+      }
+
+      function buildKeyholderGrid(rawHtml) {
+        const text = String(rawHtml || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ");
+        const lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+        const kv = { K1: "Never", K2: "Never", K3: "Never" };
+        lines.forEach((line) => {
+          const m = line.match(/^(K[123])\s*:\s*(.+)$/i);
+          if (m) kv[m[1].toUpperCase()] = fmtDate(m[2].trim());
+        });
+        return `
+          <div class="keyholder-grid">
+            <div class="keyholder-pill"><strong>K1 last sign</strong><span>${kv.K1}</span></div>
+            <div class="keyholder-pill"><strong>K2 last sign</strong><span>${kv.K2}</span></div>
+            <div class="keyholder-pill"><strong>K3 last sign</strong><span>${kv.K3}</span></div>
+          </div>
+        `;
+      }
+
+      function buildHealthCard(text) {
+        const raw = String(text || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, " ");
+        const healthMatch = raw.match(/Consolidation\s+health\s*:\s*(green|yellow|red)/i);
+        const metricsMatch = raw.match(/(\d+(?:\.\d+)?)\s*KB\s*\/\s*(\d+(?:\.\d+)?)\s*KB\s*·\s*overflow\s*(\d+(?:\.\d+)?)\s*KB\s*·\s*rounds\s*(\d+)/i);
+
+        if (!healthMatch || !metricsMatch) return text;
+
+        const state = healthMatch[1].toLowerCase();
+        const total = Number(metricsMatch[1]);
+        const max = Number(metricsMatch[2]);
+        const overflow = Number(metricsMatch[3]);
+        const rounds = Number(metricsMatch[4]);
+
+        const safePercent = total > 0 ? Math.min(100, (max / total) * 100) : 100;
+        const overPercent = Math.max(0, 100 - safePercent);
+        const stateLabel = state === "green" ? "Healthy" : state === "yellow" ? "Warning" : "Critical";
+
+        return `
+          <div class="health-card">
+            <div class="health-header">
+              <div class="health-title">Consolidation health</div>
+              <div class="health-state ${state}">${stateLabel}</div>
+            </div>
+            <div class="health-bar" aria-label="Consolidation health bar">
+              <div class="health-bar-safe" style="width:${safePercent}%"></div>
+              <div class="health-bar-over" style="width:${overPercent}%"></div>
+            </div>
+            <div class="health-meta">${total} KB / ${max} KB · Overflow ${overflow} KB · ${rounds} consolidation round${rounds === 1 ? '' : 's'} needed</div>
+            <div class="health-submeta">Green shows safe capacity. Red shows the share of the current load that exceeds the target window.</div>
+          </div>
+        `;
+      }
+
+      function enhanceCards() {
+        for (const [healthId, keyId] of HEALTH_IDS) {
+          const healthEl = document.getElementById(healthId);
+          const keyEl = document.getElementById(keyId);
+          if (healthEl && !healthEl.dataset.enhanced) {
+            const html = healthEl.innerHTML.trim();
+            if (html) {
+              const enhanced = buildHealthCard(html);
+              if (enhanced !== html) {
+                healthEl.innerHTML = enhanced;
+                healthEl.dataset.enhanced = '1';
+              }
+            }
+          }
+          if (keyEl && !keyEl.dataset.enhanced) {
+            const html = keyEl.innerHTML.trim();
+            if (html) {
+              keyEl.innerHTML = buildKeyholderGrid(html);
+              keyEl.dataset.enhanced = '1';
+            }
+          }
+        }
+      }
+
+      const observer = new MutationObserver(() => {
+        requestAnimationFrame(enhanceCards);
+      });
+
+      window.addEventListener('DOMContentLoaded', () => {
+        enhanceCards();
+        for (const [healthId, keyId] of HEALTH_IDS) {
+          const a = document.getElementById(healthId);
+          const b = document.getElementById(keyId);
+          if (a) observer.observe(a, { childList: true, subtree: true, characterData: true });
+          if (b) observer.observe(b, { childList: true, subtree: true, characterData: true });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

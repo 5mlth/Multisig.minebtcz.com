@@ -1,0 +1,17 @@
+# Copy to .env (mode 0600). Do NOT use the Canopy or personal wallet.
+BRIDGE_WALLET_DEDICATED=NO
+BRIDGE_UID=REPLACE_UID
+BRIDGE_GID=REPLACE_GID
+BRIDGE_RPC_HOST=host.docker.internal
+BRIDGE_RPC_PORT=1979
+BRIDGE_RPC_USER=
+BRIDGE_RPC_PASSWORD=
+# Optional independent reference node (must be trusted; no public RPC).
+BRIDGE_REFERENCE_HOST=
+BRIDGE_REFERENCE_PORT=1979
+BRIDGE_REFERENCE_USER=
+BRIDGE_REFERENCE_PASSWORD=
+# Test your daemon's supported minimum output and fee before production.
+BRIDGE_MESSAGE_SATS=1
+BRIDGE_FEE_SATS=10000
+BRIDGE_CONFIRMATIONS=2

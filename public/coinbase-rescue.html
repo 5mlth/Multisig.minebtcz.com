@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BTCZ Rescue · Multisig status</title>
+  <link rel="stylesheet" href="/rescue-status.css?v=332">
+  <script defer src="/rescue-status.js?v=332"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><span class="coin" aria-hidden="true">Z</span><div><h1>BTCZ Rescue</h1><p>Multisig transaction status</p></div></div>
+    <div class="header-actions"><span id="nodeHeart" class="heart" role="img" aria-label="Rescue node not confirmed" title="Rescue node not confirmed">♡</span><a href="/">Home</a></div>
+  </header>
+  <section class="card" aria-labelledby="statusTitle">
+    <div class="status-line"><h2 id="statusTitle">Transaction status</h2><span id="status" class="pill" role="status">Loading</span></div>
+    <p id="operation" class="muted" hidden></p>
+    <div class="amount-line"><div><label>Planned amount</label><strong id="amount">—</strong></div><div><label>Signing quorum</label><strong id="quorum">—</strong></div></div>
+    <dl class="details">
+      <div><dt>Stream / mode</dt><dd id="mode">—</dd></div>
+      <div><dt>Source</dt><dd class="mono" id="source">—</dd></div>
+      <div><dt>Destination</dt><dd class="mono" id="destination">—</dd></div>
+      <div><dt>Session</dt><dd class="mono" id="session">—</dd></div>
+      <div><dt>Rescue container</dt><dd id="docker">—</dd></div>
+    </dl>
+    <div class="signer-heading"><h3>Keyholder receipts</h3><span id="keyCount" class="muted">—</span></div>
+    <div class="signers" id="signers"></div>
+    <p class="muted" id="shamir" hidden></p>
+  </section>
+  <section class="card infra" aria-labelledby="infraTitle">
+    <div class="status-line"><h2 id="infraTitle">Infrastructure status</h2><span id="infraUpdated" class="muted">Checking…</span></div>
+    <div class="infra-grid">
+      <div class="infra-service"><div class="status-line"><h3>Docker Template</h3><span id="templateState" class="pill">—</span></div><p id="templateHeight" class="muted">—</p><p id="templatePort" class="muted">RPC · internal</p></div>
+      <div class="infra-service"><div class="status-line"><h3>Reference node</h3><span id="referenceState" class="pill">—</span></div><p id="referenceHeight" class="muted">—</p><p id="referencePort" class="muted">RPC · internal</p></div>
+    </div>
+    <dl class="details connection-details">
+      <div><dt>WireGuard</dt><dd id="wgPort">—</dd></div>
+      <div><dt>Keyholder SSH</dt><dd id="signingPort">Waiting for relay</dd></div>
+    </dl>
+    <div id="sshCommandRow" class="ssh-command" hidden><code id="sshCommand"></code><button id="copySSH" type="button">Copy SSH</button></div>
+    <p id="relayNote" class="muted" hidden>Last reported signing endpoint · use your own SSH key.</p>
+  </section>
+  <section class="card" aria-labelledby="proofTitle">
+    <div class="status-line"><h2 id="proofTitle">Transaction proofs</h2><span id="proofCount" class="pill">0 TXIDs</span></div>
+    <p id="emptyProof" class="empty">No transaction ID recorded yet.</p>
+    <div id="proofs"></div>
+  </section>
+  <footer><span id="connection" role="status">Connecting…</span><span>Read-only</span></footer>
+</main>
+</body>
+</html>

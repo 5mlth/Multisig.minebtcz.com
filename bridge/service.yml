@@ -1,0 +1,18 @@
+  # BEGIN BTCZ Z-TEXT BRIDGE
+  btcz-ztext-bridge:
+    profiles: ["ztext"]
+    build: ./bridge
+    container_name: btcz-ztext-bridge
+    restart: unless-stopped
+    user: "__BRIDGE_UID__:__BRIDGE_GID__"
+    env_file: ./bridge/.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - /opt/btcz-multisig-chat/data/bridge:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    mem_limit: 128m
+  # END BTCZ Z-TEXT BRIDGE

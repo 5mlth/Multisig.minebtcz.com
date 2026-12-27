@@ -1,0 +1,213 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# v120 SAFE installer with browser-upload SSH rotation, keyholder hub command presets, and writable staging dir.
+# Creates/updates ONLY the dedicated SSH start-gate user.
+# It never modifies root/ubuntu/debian authorized_keys.
+# It can be safely called from restart.sh.
+
+PROJECT_DIR="${BTCZ_MULTISIG_DIR:-/opt/btcz-multisig-docker}"
+START_USER="${BTCZ_START_GATE_USER:-btcz-rescue-start}"
+TEST_USER="${BTCZ_TEST_GATE_USER:-btcz-rescue-test}"
+START_SHELL="/bin/bash"
+HOME_DIR="/home/${START_USER}"
+AUTH_KEYS="${HOME_DIR}/.ssh/authorized_keys"
+SSHD_DROPIN_DIR="/etc/ssh/sshd_config.d"
+SSHD_DROPIN="${SSHD_DROPIN_DIR}/99-btcz-rescue-start.conf"
+SAFE_USERS_REGEX='^(btcz-rescue-start|btcz-rescue-test|btcz-[a-z0-9_-]+)$'
+PROTECTED_USERS_REGEX='^(root|ubuntu|debian|admin|user|node|www-data)$'
+
+log(){ printf '%s\n' "$*"; }
+err(){ printf 'ERROR: %s\n' "$*" >&2; }
+
+if [[ ! "$START_USER" =~ $SAFE_USERS_REGEX ]]; then
+  err "unsafe start-gate user: $START_USER"
+  err "Use BTCZ_START_GATE_USER=btcz-rescue-start or another btcz-* dedicated user."
+  exit 1
+fi
+if [[ "$START_USER" =~ $PROTECTED_USERS_REGEX ]]; then
+  err "refusing protected system user: $START_USER"
+  exit 1
+fi
+
+cd "$PROJECT_DIR"
+
+# Validate sshd before changes. If ssh is already broken, do not make it worse.
+if command -v sshd >/dev/null 2>&1; then SSHD_BIN="$(command -v sshd)"; else SSHD_BIN="/usr/sbin/sshd"; fi
+if [ ! -x "$SSHD_BIN" ]; then
+  err "sshd binary not found"
+  exit 1
+fi
+if ! "$SSHD_BIN" -t 2>/tmp/btcz_sshd_before_v99.err; then
+  err "host sshd config is already invalid; refusing install"
+  cat /tmp/btcz_sshd_before_v99.err >&2 || true
+  exit 1
+fi
+
+if ! id "$START_USER" >/dev/null 2>&1; then
+  log "Creating dedicated start-gate user: $START_USER"
+  useradd -m -s "$START_SHELL" "$START_USER"
+else
+  log "Dedicated start-gate user exists: $START_USER"
+  usermod -s "$START_SHELL" "$START_USER" >/dev/null 2>&1 || true
+fi
+
+# Locked UNIX password: pubkey forced-command remains usable, password login impossible.
+passwd -l "$START_USER" >/dev/null 2>&1 || true
+
+# Dedicated temporary user for SSH key rotation tests. It is never a shell account;
+# its authorized_keys contains only a forced command generated during staging.
+if ! id "$TEST_USER" >/dev/null 2>&1; then
+  log "Creating dedicated rotation-test user: $TEST_USER"
+  useradd -m -s "$START_SHELL" "$TEST_USER"
+else
+  usermod -s "$START_SHELL" "$TEST_USER" >/dev/null 2>&1 || true
+fi
+passwd -l "$TEST_USER" >/dev/null 2>&1 || true
+mkdir -p "/home/${TEST_USER}/.ssh"
+touch "/home/${TEST_USER}/.ssh/authorized_keys"
+chown -R "$TEST_USER:$TEST_USER" "/home/${TEST_USER}/.ssh"
+chmod 700 "/home/${TEST_USER}/.ssh"
+chmod 600 "/home/${TEST_USER}/.ssh/authorized_keys"
+
+mkdir -p "${HOME_DIR}/.ssh"
+chmod 700 "${HOME_DIR}/.ssh"
+chown -R "$START_USER:$START_USER" "${HOME_DIR}/.ssh"
+
+# Browser SSH rotation staging dir: the SSH jail creates tokens here, and the web app writes staged.pub.
+# SSH portal dir: the jail writes active/closed heartbeat JSON for the Keyholder Hub.
+mkdir -p "$PROJECT_DIR/data/ssh-rotate/tokens" "$PROJECT_DIR/data/ssh-portal" "$PROJECT_DIR/data/quorum-upload/tokens"
+chown -R "$START_USER:$START_USER" "$PROJECT_DIR/data/ssh-rotate" "$PROJECT_DIR/data/ssh-portal" "$PROJECT_DIR/data/quorum-upload" 2>/dev/null || true
+chmod 750 "$PROJECT_DIR/data/ssh-rotate" "$PROJECT_DIR/data/ssh-rotate/tokens" "$PROJECT_DIR/data/ssh-portal" 2>/dev/null || true
+# Quorum upload contains public SSH keys only and must be readable by the forced-command SSH jail.
+# Keep .env protected; use this public staging area for browser uploads.
+chmod 755 "$PROJECT_DIR/data/quorum-upload" "$PROJECT_DIR/data/quorum-upload/tokens" 2>/dev/null || true
+find "$PROJECT_DIR/data/quorum-upload" -type d -exec chmod 755 {} \; 2>/dev/null || true
+find "$PROJECT_DIR/data/quorum-upload" -type f -name 'custom-keys.json' -exec chmod 644 {} \; 2>/dev/null || true
+find "$PROJECT_DIR/data/quorum-upload" -type f -name '*.json' -path '*/tokens/*' -exec chmod 644 {} \; 2>/dev/null || true
+
+# v120: export a sanitized, non-secret stream config readable by the SSH jail.
+# The jail must not read .env directly because .env can contain RPC secrets and may be chmod 600.
+PUBLIC_STREAM_ENV="$PROJECT_DIR/data/public-streams.env"
+if [ -f "$PROJECT_DIR/.env" ]; then
+  python3 - "$PROJECT_DIR/.env" "$PUBLIC_STREAM_ENV" <<'PYENV'
+import sys, os, re
+src, dst = sys.argv[1:]
+allowed = re.compile(r'^(STREAM_[A-Z0-9_]+_(NAME|T3|QUORUM|KEYHOLDERS|REDEEMSCRIPT|MODE|DEFAULT_DESTINATION|FEE_RATE_SATBYTE|EXPIRY_BLOCKS|SCAN_FROM_HEIGHT)=|STREAM_ACTIVE=|BTCZ_PUBLIC_BASE_URL=)')
+out=[]
+try:
+    for raw in open(src, errors='replace'):
+        line=raw.rstrip('\n')
+        if allowed.match(line.strip()):
+            out.append(line)
+except Exception:
+    pass
+os.makedirs(os.path.dirname(dst), exist_ok=True)
+with open(dst, 'w') as f:
+    f.write('# Generated by btcz-multisig v122. Safe public stream config for SSH jail. No RPC secrets.\n')
+    for line in out:
+        f.write(line+'\n')
+PYENV
+  chown "$START_USER:$START_USER" "$PUBLIC_STREAM_ENV" 2>/dev/null || true
+  chmod 640 "$PUBLIC_STREAM_ENV" 2>/dev/null || true
+fi
+
+TMP_KEYS="$(mktemp)"
+./bin/generate-keyholder-authorized-keys.sh > "$TMP_KEYS"
+if ! grep -q '^command=' "$TMP_KEYS"; then
+  err "generated authorized_keys has no forced command entries"
+  rm -f "$TMP_KEYS"
+  exit 1
+fi
+
+if [ -f "$AUTH_KEYS" ]; then
+  cp -a "$AUTH_KEYS" "${AUTH_KEYS}.backup.$(date +%Y%m%d-%H%M%S)"
+fi
+install -m 600 -o "$START_USER" -g "$START_USER" "$TMP_KEYS" "$AUTH_KEYS"
+rm -f "$TMP_KEYS"
+
+mkdir -p "$SSHD_DROPIN_DIR"
+if [ -f "$SSHD_DROPIN" ]; then
+  cp -a "$SSHD_DROPIN" "${SSHD_DROPIN}.backup.$(date +%Y%m%d-%H%M%S)"
+fi
+
+cat > "${SSHD_DROPIN}.tmp" <<CONF
+# Managed by btcz-multisig v122.
+# Dedicated start-gate and rotation-test accounts only. Never use root/ubuntu/debian here.
+Match User ${START_USER}
+    PubkeyAuthentication yes
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ChallengeResponseAuthentication no
+    X11Forwarding no
+    AllowTcpForwarding no
+    PermitTunnel no
+    AllowAgentForwarding no
+    PermitTTY yes
+    AuthorizedKeysFile /home/${START_USER}/.ssh/authorized_keys
+
+Match User ${TEST_USER}
+    PubkeyAuthentication yes
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    ChallengeResponseAuthentication no
+    X11Forwarding no
+    AllowTcpForwarding no
+    PermitTunnel no
+    AllowAgentForwarding no
+    PermitTTY yes
+    AuthorizedKeysFile /home/${TEST_USER}/.ssh/authorized_keys
+CONF
+mv "${SSHD_DROPIN}.tmp" "$SSHD_DROPIN"
+
+# If host sshd_config uses AllowUsers, append the dedicated user to existing
+# AllowUsers lines only. This keeps ubuntu/root/debian untouched but allows the
+# start-gate user when the host is locked down by AllowUsers.
+MAIN_CONF="/etc/ssh/sshd_config"
+if [ -f "$MAIN_CONF" ] && grep -Eq '^[[:space:]]*AllowUsers[[:space:]]+' "$MAIN_CONF"; then
+  need_allow_update=0
+  grep -Eq "^[[:space:]]*AllowUsers[[:space:]].*(^|[[:space:]])${START_USER}($|[[:space:]])" "$MAIN_CONF" || need_allow_update=1
+  grep -Eq "^[[:space:]]*AllowUsers[[:space:]].*(^|[[:space:]])${TEST_USER}($|[[:space:]])" "$MAIN_CONF" || need_allow_update=1
+  if [ "$need_allow_update" = "1" ]; then
+    cp -a "$MAIN_CONF" "${MAIN_CONF}.btcz-v109.backup.$(date +%Y%m%d-%H%M%S)"
+    awk -v u="$START_USER $TEST_USER" '
+      /^[[:space:]]*AllowUsers[[:space:]]+/ { print $0 " " u; next }
+      { print }
+    ' "$MAIN_CONF" > "${MAIN_CONF}.tmp.btcz-v109"
+    mv "${MAIN_CONF}.tmp.btcz-v109" "$MAIN_CONF"
+    log "Updated AllowUsers to include $START_USER and $TEST_USER"
+  fi
+fi
+
+
+# Allow only the dedicated jail users to call the root helper, and only that helper.
+SUDOERS_FILE="/etc/sudoers.d/btcz-rescue-rotation"
+cat > "${SUDOERS_FILE}.tmp" <<SUDO
+${START_USER} ALL=(root) NOPASSWD: ${PROJECT_DIR}/bin/rotation-root-helper.sh
+${TEST_USER} ALL=(root) NOPASSWD: ${PROJECT_DIR}/bin/rotation-root-helper.sh
+SUDO
+chmod 440 "${SUDOERS_FILE}.tmp"
+if command -v visudo >/dev/null 2>&1; then
+  visudo -cf "${SUDOERS_FILE}.tmp" >/dev/null
+fi
+mv "${SUDOERS_FILE}.tmp" "$SUDOERS_FILE"
+
+if ! "$SSHD_BIN" -t 2>/tmp/btcz_sshd_after_v99.err; then
+  err "sshd config invalid after start-gate install; rolling back drop-in"
+  cat /tmp/btcz_sshd_after_v99.err >&2 || true
+  rm -f "$SSHD_DROPIN"
+  "$SSHD_BIN" -t || true
+  exit 1
+fi
+
+# Reload instead of restart to avoid killing existing sessions.
+systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+
+log "✅ v120 start-gate, rotation-test users and keyholder hub installed/updated safely"
+log "Start user: $START_USER"
+log "Test user: $TEST_USER"
+log "authorized_keys: $AUTH_KEYS"
+log "sshd drop-in: $SSHD_DROPIN"
+log "Password login for $START_USER: disabled"
